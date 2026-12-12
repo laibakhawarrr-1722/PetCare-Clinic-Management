@@ -21,7 +21,7 @@ const routes = {
 };
 const emptyForms = {
   Owners: {name:"",phone:"",email:"",address:""},
-  Pets: {name:"",species:"Dog",breed:"",age:"",gender:"Female",owner_id:""},
+  Pets: {name:"",species:"Dog",custom_species:"",breed:"",age:"",gender:"Female",owner_id:""},
   Doctors: {name:"",specialization:"",phone:"",email:""},
   Appointments: {pet_id:"",doctor_id:"",appointment_date:"",reason:"",status:"Scheduled"},
   "Medical Records": {pet_id:"",doctor_id:"",diagnosis:"",treatment:"",record_date:new Date().toISOString().slice(0,10)},
@@ -29,9 +29,7 @@ const emptyForms = {
 };
 const prettyDate = v => v ? new Date(v).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}) : "—";
 function App(){
-  const [loggedIn, setLoggedIn] = useState(
-    () => !!localStorage.getItem("petcare_user")
-  );
+  const [loggedIn, setLoggedIn] = useState(false);
   const [page,setPage]=useState("Dashboard"), [data,setData]=useState({}), [loading,setLoading]=useState(false);
   const [error,setError]=useState(""), [notice,setNotice]=useState(""), [search,setSearch]=useState("");
   const [modal,setModal]=useState(false), [form,setForm]=useState({}), [editId,setEditId]=useState(null);
@@ -192,6 +190,10 @@ function App(){
   const openAdd = () => {setEditId(null);setForm({...emptyForms[page]});setModal(true);};
   const submit = async e => {
     e.preventDefault(); const body={...form};
+    if (page === "Pets") {
+      if (body.species === "Other") body.species = (body.custom_species || "").trim();
+      delete body.custom_species;
+    }
     ["age","owner_id","pet_id","doctor_id"].forEach(k=>{if(body[k]!==undefined && body[k]!=="") body[k]=Number(body[k]);});
     if(body.age==="") body.age=null;
     try {
@@ -350,18 +352,21 @@ function App(){
         {error&&<div className="alert"><AlertCircle size={17}/><span>{error}</span><button onClick={()=>load(page)}>Retry</button></div>}
         {page==="Dashboard"? <Dashboard stats={stats} data={data} setPage={setPage} loading={loading}/> :
           <><div className="toolbar"><div className="search"><Search size={17}/><input placeholder={`Search ${page.toLowerCase()}...`} value={search} onChange={e=>setSearch(e.target.value)}/></div><span className="count">{filtered.length} records</span></div>
-          <DataTable page={page} rows={filtered} loading={loading} onDelete={removePet} onEdit={row=>{setEditId(row.pet_id);setForm({...row});setModal(true)}}/></>}
+          <DataTable page={page} rows={filtered} loading={loading} onDelete={removePet} onEdit={row=>{const standardSpecies=["Dog","Cat","Bird","Rabbit","Hamster","Snake"];setEditId(row.pet_id);setForm({...row,species:standardSpecies.includes(row.species)?row.species:"Other",custom_species:standardSpecies.includes(row.species)?"":(row.species||"")});setModal(true)}}/></>}
         <footer>© 2026 PetCare Clinic <span>Compassion in every little detail <Heart size={13}/></span></footer>
       </section>
     </main>
     {modal&&<div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false)}}><form className="modal" onSubmit={submit}><div className="modal-head"><div><span className="eyebrow">PETCARE WORKSPACE</span><h2>{editId?"Update":"Add"} {page==="Medical Records"?"Medical Record":page==="Appointments"?"Appointment":page==="Vaccinations"?"Vaccination":page.slice(0,-1)}</h2></div><button type="button" className="icon-btn" onClick={()=>setModal(false)}><X/></button></div>
-      <div className="form-grid">{Object.entries(form).map(([key,val])=><label key={key} className={["address","treatment","reason"].includes(key)?"wide":""}><span>{key.replaceAll("_"," ")}</span>
-        {key==="species"?<select value={val} onChange={e=>setForm(f=>({...f,[key]:e.target.value}))}><option>Dog</option><option>Cat</option><option>Bird</option><option>Other</option></select>:
+      <div className="form-grid">{Object.entries(form).map(([key,val])=>{
+        if (key === "custom_species" && form.species !== "Other") return null;
+        return <label key={key} className={["address","treatment","reason"].includes(key)?"wide":""}><span>{key==="custom_species"?"Enter species name":key.replaceAll("_"," ")}</span>
+        {key==="species"?<select value={val} onChange={e=>setForm(f=>({...f,species:e.target.value,custom_species:e.target.value==="Other"?f.custom_species:""}))}><option>Dog</option><option>Cat</option><option>Bird</option><option>Rabbit</option><option>Hamster</option><option>Snake</option><option>Other</option></select>:
+        key==="custom_species"?<input required type="text" value={val??""} onChange={e=>setForm(f=>({...f,custom_species:e.target.value}))} placeholder="e.g. Turtle, Guinea Pig, Lizard"/>:
         key==="gender"?<select value={val} onChange={e=>setForm(f=>({...f,[key]:e.target.value}))}><option>Female</option><option>Male</option></select>:
-        key==="status"?<select value={val} onChange={e=>setForm(f=>({...f,[key]:e.target.value}))}><option>Scheduled</option><option>Completed</option><option>Cancelled</option></select>:
+        key==="status"?<select value={val} onChange={e=>setForm(f=>({...f,[key]:e.target.value}))}><option>Scheduled</option><option>Confirmed</option><option>In Progress</option><option>Completed</option><option>Cancelled</option><option>No Show</option></select>:
         ["owner_id","pet_id","doctor_id"].includes(key)?<select required value={val} onChange={e=>setForm(f=>({...f,[key]:e.target.value}))}><option value="">Select {key.replace("_id","")}</option>{(key==="owner_id"?all("Owners"):key==="pet_id"?all("Pets"):all("Doctors")).map(x=><option key={x[`${key.replace("_id","")}_id`]} value={x[`${key.replace("_id","")}_id`]}>{x.name}</option>)}</select>:
-        <input required={["name","vaccine_name","appointment_date","record_date","vaccination_date"].includes(key)} type={key.includes("date")?"date":key==="appointment_date"?"datetime-local":key==="age"?"number":key==="email"?"email":"text"} value={val??""} onChange={e=>setForm(f=>({...f,[key]:e.target.value}))} placeholder={`Enter ${key.replaceAll("_"," ")}`}/>}
-      </label>)}</div><div className="modal-actions"><button type="button" className="secondary" onClick={()=>setModal(false)}>Cancel</button><button className="primary" type="submit"><Plus size={16}/> Save record</button></div></form></div>}
+        <input required={["name","vaccine_name","appointment_date","record_date","vaccination_date"].includes(key)} type={key==="appointment_date"?"datetime-local":key.includes("date")?"date":key==="age"?"number":key==="email"?"email":"text"} value={val??""} onChange={e=>setForm(f=>({...f,[key]:e.target.value}))} placeholder={`Enter ${key.replaceAll("_"," ")}`}/>}
+      </label>})}</div><div className="modal-actions"><button type="button" className="secondary" onClick={()=>setModal(false)}>Cancel</button><button className="primary" type="submit"><Plus size={16}/> Save record</button></div></form></div>}
     {accountModal && (
       <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) setAccountModal(false); }}>
         <form className="modal" onSubmit={saveAccountSettings}>
@@ -422,6 +427,6 @@ function DataTable({page,rows,loading,onDelete,onEdit}){
  const label=k=>k.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
  if(loading)return <div className="empty"><RefreshCw className="spin"/><b>Loading your clinic records...</b></div>;
  if(!rows.length)return <div className="empty"><div className="empty-paw"><PawPrint size={28}/></div><h3>No {page.toLowerCase()} found</h3><p>Your records will appear here once you add them.</p></div>;
- return <div className="table-wrap"><table><thead><tr>{columns.map(c=><th key={c}>{label(c)}</th>)}{page==="Pets"&&<th>Actions</th>}</tr></thead><tbody>{rows.map((r,i)=><tr key={r.pet_id||r.owner_id||r.doctor_id||r.appointment_id||r.record_id||r.vaccine_id||i}>{columns.map(c=><td key={c}>{c.includes("date")?prettyDate(r[c]):c==="status"?<span className="status">{r[c]}</span>:r[c]??"—"}</td>)}{page==="Pets"&&<td><button className="table-action" onClick={()=>onEdit(r)} title="Edit"><Edit3 size={15}/></button><button className="table-action danger" onClick={()=>onDelete(r.pet_id)} title="Delete"><Trash2 size={15}/></button></td>}</tr>)}</tbody></table></div>;
+ return <div className="table-wrap"><table><thead><tr>{columns.map(c=><th key={c}>{label(c)}</th>)}{page==="Pets"&&<th>Actions</th>}</tr></thead><tbody>{rows.map((r,i)=><tr key={r.pet_id||r.owner_id||r.doctor_id||r.appointment_id||r.record_id||r.vaccine_id||i}>{columns.map(c=><td key={c}>{c==="appointment_date" && r[c] ? new Date(String(r[c]).replace(" ","T")).toLocaleString([], {dateStyle:"medium",timeStyle:"short"}) : c.includes("date")?prettyDate(r[c]):c==="status"?<span className="status">{r[c]}</span>:r[c]??"—"}</td>)}{page==="Pets"&&<td><button className="table-action" onClick={()=>onEdit(r)} title="Edit"><Edit3 size={15}/></button><button className="table-action danger" onClick={()=>onDelete(r.pet_id)} title="Delete"><Trash2 size={15}/></button></td>}</tr>)}</tbody></table></div>;
 }
 createRoot(document.getElementById("root")).render(<App/>);

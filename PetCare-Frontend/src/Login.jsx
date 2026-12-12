@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { PawPrint, Eye, EyeOff, Heart, ShieldCheck } from "lucide-react";
 import "./Login.css";
@@ -17,12 +16,15 @@ export default function Login({ onLogin }) {
     setLoading(true);
 
     try {
-    const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || "http://localhost:5000"}/api/auth/login`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
+      const response = await fetch(
+        `${import.meta.env.VITE_API_BASE_URL || "http://localhost:5000"}/api/auth/login`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        }
+      );
 
       const data = await response.json();
 
@@ -41,24 +43,37 @@ export default function Login({ onLogin }) {
   return (
     <div className="login-page">
       <section className="login-visual">
-        <div className="brand">
-          <div className="brand-icon"><PawPrint size={27} /></div>
-          <span>PetCare<span className="brand-dot">.</span></span>
+        <div className="brand-group">
+          <div className="brand">
+            <div className="brand-icon">
+              <PawPrint size={27} />
+            </div>
+            <span>
+              PetCare<span className="brand-dot">.</span>
+            </span>
+          </div>
+
+          <div className="brand-tagline">
+            <h3>Every little life deserves loving care.</h3>
+            <p>Compassionate care for happier, healthier pets.</p>
+          </div>
         </div>
 
         <div className="visual-content">
           <span className="welcome-tag">CARE THAT COMES FROM THE HEART</span>
-          <h1>Because every pet deserves a <em>healthy, happy life.</em></h1>
+          <h1>
+            Because every pet deserves a <em>healthy, happy life.</em>
+          </h1>
           <p>
             Your trusted companion in veterinary care.
             Manage your clinic, care for your patients,
             and make every little tail wag.
           </p>
 
-          <div className="pet-image">
+          <div className="pet-image animated-pet-image">
             <img
-              src="https://images.unsplash.com/photo-1543466835-00a7907e9de1?w=900"
-              alt="Happy golden dog"
+              src="/petcare-animals.png"
+              alt="Cute dog, cat, rabbit, frog and bird"
             />
             <div className="image-caption">
               <Heart size={17} fill="currentColor" />
@@ -101,7 +116,9 @@ export default function Login({ onLogin }) {
               <button
                 type="button"
                 className="forgot-link"
-                onClick={() => setError("Please contact your clinic administrator to reset your password.")}
+                onClick={() =>
+                  setError("Please contact your clinic administrator to reset your password.")
+                }
               >
                 Forgot password?
               </button>
